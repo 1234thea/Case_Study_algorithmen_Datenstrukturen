@@ -28,7 +28,7 @@ class Device:
     def delete(self):
          pass
 
-    def set_managed_by_user_id(self, managed_by_user_id: int):
+    def set_managed_by_user_id(self, managed_by_user_id: str):
          pass
     
     @classmethod
