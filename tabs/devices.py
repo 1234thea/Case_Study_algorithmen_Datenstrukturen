@@ -31,6 +31,7 @@ def run():
         
 
     st.subheader("Gerät bearbeiten")
+    current = st.session_state.current_device
     name = st.text_input("Gerätename", value=current.device_name)
 
     user_ids = [u.id for u in st.session_state.users]
