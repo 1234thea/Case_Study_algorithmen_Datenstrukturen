@@ -30,4 +30,19 @@ def run():
         st.info("Noch keine Geräte gespeichert.")
         
 
-        
+    st.subheader("Gerät bearbeiten")
+    name = st.text_input("Gerätename", value=current.device_name)
+
+    user_ids = [u.id for u in st.session_state.users]
+    verantwortlich = st.selectbox(
+        "Verantwortliche Person",
+        user_ids,
+        index=user_ids.index(current.managed_by_user_id),
+    )
+
+    #Buttons haben bisher noch keine Funktion --> nur fürs Mock-up
+    col1, col2 = st.columns(2)
+    if col1.button("Speichern"):
+        st.info("Gespeichert")
+    if col2.button("Löschen"):
+        st.info("Gelöscht.")
