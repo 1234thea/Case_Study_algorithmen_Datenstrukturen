@@ -4,6 +4,13 @@ from objects.devices_class import Device as dev
 def run():
     st.header("Geräte-Verwaltung")
     st.selectbox("Gerät auswählen", ["Neues anlegen", "Vorhandenes berarbeiten"])
+    devices = st.session_state.devices
+    current = st.selectbox(
+        "Gerät auswählen",
+        devices,
+        format_func=lambda d: d.device_name,
+    )
+    st.session_state.current_device = current
     st.subheader("Gerätedaten eingeben")
     id = st.number_input("Inventarnummer (ID)", step=1)
     name = st.text_input("Names des Gerätes")
