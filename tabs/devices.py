@@ -1,8 +1,12 @@
 import streamlit as st
 from objects.devices_class import Device as dev
+from objects.user_class import User
+
 
 def run():
     st.header("Geräte-Verwaltung")
+    user_ids = [user.id for user in User.find_all()]
+
     aktion = st.selectbox(
     "Gerät auswählen",
     ["Neues anlegen", "Vorhandenes bearbeiten"],
@@ -12,7 +16,6 @@ def run():
         id = st.number_input("Inventarnummer (ID)", step=1)
         name = st.text_input("Names des Gerätes")
 
-        user_ids = [user.id for user in st.session_state.users]
         if user_ids:
             managed_by_user_id = st.selectbox(
                 "Verantwortliche Person",
@@ -59,13 +62,13 @@ def run():
                 device_id=selected_id,
             )
 
-            user_ids = [user.id for user in st.session_state.users]
-            if current.managed_by_user_id not in user_ids:
-                user_ids.append(current.managed_by_user_id)
+            available_user_ids = user_ids.copy()
+            if current.managed_by_user_id not in available_user_ids:
+                available_user_ids.append(current.managed_by_user_id)
             verantwortlich = st.selectbox(
                 "Verantwortliche Person",
-                user_ids,
-                index=user_ids.index(current.managed_by_user_id),
+                available_user_ids,
+                index=available_user_ids.index(current.managed_by_user_id),
             )
 
             col1, col2 = st.columns(2)
