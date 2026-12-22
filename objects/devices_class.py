@@ -1,97 +1,88 @@
 from datetime import datetime, timezone
+from collections.abc import Sequence
+from tinydb import Query
 from .db_connector import DatabaseConnector
-from tinydb.table import Document
-from typing import Any
-from tinydb import where
+from .serializable import Serializable
 
-class Device:
+
+class Device(Serializable):
     db_connector = DatabaseConnector().get_table("devices")
 
-    def __init__(self, device_name: str, managed_by_user_id: str, device_id: int | None = None ):
-         now = datetime.now(timezone.utc)
-         self.device_name = device_name
-         self.device_id = device_id
-         self.managed_by_user_id = managed_by_user_id
-         self.creation_date = now
-         self.last_update = now
-         self.is_active = True
-         self.end_of_life = None
-
+    def __init__(
+        self,
+        device_name: str,
+        managed_by_user_id: str,
+        id: int,
+        creation_date: datetime | None = None,
+        last_update: datetime | None = None,
+        is_active: bool = True,
+        end_of_life: datetime | None = None,
+    ):
+        now = datetime.now(timezone.utc)
+        super().__init__(
+            id,
+            creation_date=creation_date if creation_date is not None else now,
+            last_update=last_update if last_update is not None else now,
+        )
+        self.id: int = id
+        self.device_name = device_name
+        self.managed_by_user_id = managed_by_user_id
+        self.is_active = is_active
+        self.end_of_life = end_of_life
 
     def store_data(self) -> bool:
-        data = {
-            "device_name": self.device_name,
-            "managed_by_user_id": self.managed_by_user_id,
-            "creation_date": self.creation_date,
-            "last_update": self.last_update,
-            "is_active": self.is_active,
-            "end_of_life": self.end_of_life,
-        }
+        self.find_all()
+        if self.find_by_attribute("id", self.id) is not None:
+            return False
 
-        if self.device_id is not None:
-            if self.db_connector.get(doc_id=self.device_id) is not None:
-                return False
-
-            data["device_id"] = self.device_id
-            self.db_connector.insert(Document(data, doc_id=self.device_id))
-        else:
-            self.device_id = self.db_connector.insert(data)
-            self.db_connector.update(
-                {"device_id": self.device_id},
-                doc_ids=[self.device_id],
-            )
-
+        super().store_data()
         return True
 
-    def delete(self):
-        if self.device_id is not None:
-            self.db_connector.remove(doc_ids = [self.device_id])
-            self.device_id = None
-
-
-    def set_managed_by_user_id(self, managed_by_user_id: str):
+    def set_managed_by_user_id(self, managed_by_user_id: str) -> None:
         self.managed_by_user_id = managed_by_user_id
-        self.last_update = datetime.now(timezone.utc)
-        if self.device_id is not None:
-            self.db_connector.update(
-                {"managed_by_user_id": self.managed_by_user_id, "last_update": self.last_update},
-                doc_ids = [self.device_id]
-            )
+        super().store_data()
+
+    def delete(self) -> None:
+        from .maintenanance_class import MaintenancePlan
+
+        plan = MaintenancePlan.find_for_device(self.id)
+        if plan is not None:
+            plan.delete()
+        super().delete()
 
     @classmethod
-    def find_by_attribute(cls, attribute: str, value: Any) -> list["Device"]:
-        allowed_attributes = {
-            "device_name",
-            "device_id",
-            "managed_by_user_id",
-            "is_active",
-        }
-        if attribute not in allowed_attributes:
-            raise ValueError(f"Unbekanntes Suchattribut: {attribute}")
+    def instantiate_from_dict(cls, data) -> "Device":
+        device_id = data.get("id", data.get("device_id", getattr(data, "doc_id", None)))
+        if device_id is None:
+            raise ValueError("Gerätedatensatz enthält keine ID.")
 
-        matches = cls.db_connector.search(where(attribute) == value)
+        if "id" not in data or "device_id" in data:
+            document_id = getattr(data, "doc_id", None)
+            if document_id is not None:
+                def migrate(document):
+                    document["id"] = device_id
+                    document.pop("device_id", None)
 
-        return [
-            cls(
-                device_name=device["device_name"],
-                managed_by_user_id=device["managed_by_user_id"],
-                device_id=device.get("device_id", device.doc_id),
-            )
-            for device in matches
-        ]
-        
+                cls.db_connector.update(migrate, doc_ids=[document_id])
+            else:
+                cls.db_connector.update(
+                    {"id": device_id},
+                    Query().device_id == device_id,
+                )
+
+        return cls(
+            device_name=data["device_name"],
+            managed_by_user_id=data["managed_by_user_id"],
+            id=device_id,
+            creation_date=data.get("creation_date"),
+            last_update=data.get("last_update"),
+            is_active=data.get("is_active", True),
+            end_of_life=data.get("end_of_life"),
+        )
 
     @classmethod
-    def find_all(cls) -> list:
-        devices = []
-        for device_data in Device.db_connector.all():
-            devices.append(Device(device_data['device_name'], device_data['managed_by_user_id']))
-        return devices
-
+    def find_all(cls) -> Sequence["Device"]:
+        return [cls.instantiate_from_dict(data) for data in cls.db_connector.all()]
 
     def __str__(self):
-        return f'Device (Object) {self.device_name} ({self.managed_by_user_id})'
-
-    def __repr__(self):
-        return self.__str__()
-         
+        return f"Device (Object) {self.device_name} ({self.id})"

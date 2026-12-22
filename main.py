@@ -11,8 +11,8 @@ if "users" not in st.session_state:
 
 if "devices" not in st.session_state:
     st.session_state.devices = [
-        Device("Laserdrucker", "thea@uni.de"),
-        Device("3D-Drucker", "tim@uni.de"),
+        Device("Laserdrucker", "thea@uni.de", id=1),
+        Device("3D-Drucker", "tim@uni.de", id=2),
     ]
 
 if "current_device" not in st.session_state:
